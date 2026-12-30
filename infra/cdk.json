@@ -1,7 +1,7 @@
 {
   "app": "npx tsx bin/app.ts",
   "context": {
-    "domainName": "",
-    "certificateArn": ""
+    "domainName": "games.wakalabo.net",
+    "certificateArn": "arn:aws:acm:us-east-1:812114845293:certificate/bfc6b009-e55f-4748-9f53-35df07ce42fd"
   }
 }
