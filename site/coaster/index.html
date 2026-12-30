@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<title>コースターご案内係</title>
+<meta name="claude:search" content="A Japanese browser game for iPad about working as a roller coaster grouper, seen from above, with original illustrated platform and train artwork. The player taps guests, drawn as silhouettes at the front of a queue of coloured dots, measures unknown heights, and sends them in ones and twos to eight star-numbered gates before the red and green train returns in 30 seconds. Simple flat design. A queue-sorting, time-management puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#729248;color:#1c1f22;font:400 30px/1.4 "Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;overflow:hidden;position:fixed;inset:0;
+ --num:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;font-variant-numeric:tabular-nums;
+ touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:6px solid #0060ff;outline-offset:4px}
+[hidden]{display:none!important}
+/* 2000×1397の舞台を画面に合わせて拡大縮小する。背景は外側まで描いてある */
+#stage{position:absolute;left:0;top:0;width:2000px;height:1397px;transform-origin:0 0}
+#stage>*{position:absolute}
+#bg{left:-418.76px;top:-251.26px;width:2837.52px;height:1899.50px}
+#stars{left:0;top:695.14px;width:2000px;height:77.05px;pointer-events:none}
+#stars path+path{fill:#fff}
+/* 選べるゲートの星は黄色く点滅（数字は黒に反転して読めるようにする） */
+#stars .can path{animation:blink .8s step-end infinite}
+#stars .can path+path{animation-name:blinkn}
+@keyframes blink{0%{fill:#ffe600}50%{fill:#000}}
+@keyframes blinkn{0%{fill:#000}50%{fill:#fff}}
+#stage img{display:block;max-width:none;pointer-events:none}
+#train{left:0;top:0;will-change:transform}
+#train>img{position:absolute;left:156.68px;top:282.24px;width:1700.17px;height:221.94px}
+.box{background:#fff;padding:18px 24px}
+#hud{left:895px;top:17px;width:210px;height:141px;border-radius:12px;display:grid;place-items:center;text-align:center}
+#hud div{font-size:25px;font-weight:500;color:#5b6168;line-height:1.1}
+#hud b{display:block;color:#1c1f22;font:700 58px/1.1 var(--num);white-space:nowrap}
+#time{width:150px}#time.low b{color:#e01b00}
+.top{top:32px;height:104px;border-radius:12px;background:#fff;font-weight:500;font-size:28px;width:200px}
+#snd{left:calc(1564px + var(--ex))}#pause{left:calc(1784px + var(--ex))}
+/* 画面には出さず、読み上げだけに使う */
+#msg{width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#act{left:calc(13px - var(--ex));top:853px;width:calc(590px + var(--ex));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#act button{height:112px;border-radius:12px;font-weight:700;font-size:32px;line-height:1.25}
+#no,#sw{background:#fff}#act #sw{font-size:28px}
+#go{grid-column:1/-1;background:#1c1f22;color:#fff}
+#go.ready{background:#00693a}#go.part{background:#fff;color:#1c1f22}
+#act button:disabled{background:#ffffff40;color:#1c1f22b0}
+.tok{position:absolute;width:57px;height:57px;border-radius:50%;border:4.75px solid #fff;background:#000;color:#fff;display:grid;place-items:center;font:700 34px/1 var(--num);transform-origin:50% 50%}
+.g{background:#009245}.b{background:#0060ff}.r{background:#e01b00}.q{background:#ccc;color:#000}
+.gate{position:absolute;top:590px;width:190px;height:180px}
+.bar{position:absolute;top:582.8px;width:95.2px;height:13.5px;border-radius:6.8px;background:#468f1b;transition:transform .5s ease-in-out}
+.bar.l{transform-origin:6.8px 50%}.bar.m{transform-origin:88.4px 50%}
+.open .bar.l{transform:rotate(-90deg)}.open .bar.m{transform:rotate(90deg)}
+.gate .tok{top:43.5px;z-index:3}
+.gate .tok.in{animation:in .22s ease-out}
+@keyframes in{from{transform:translateY(260px)}}
+.boarding .gate .tok{animation:seat .65s .6s ease-in-out both}
+@keyframes seat{to{transform:translate(var(--dx),var(--dy))}}
+/* バックドア・CS対応のカード。降り場に渡った待機者を表示する */
+#cs{left:calc(13px - var(--ex));top:17px;width:860px;height:150px;border-radius:12px;background:#fff}
+#cs h2{margin:0;padding:10px 18px 0;font-size:25px;line-height:1.4;font-weight:700}
+#cs button{position:absolute;top:52px;height:88px;border-radius:10px;background:#e6e8ea}
+#cs button.on{background:#ffe600}
+#cs button i{position:absolute;right:12px;top:20px;width:48px;height:48px;border-radius:8px;border:4px dashed #80868c;font:700 19px/40px var(--num);text-align:center;white-space:nowrap}
+#cs button.ok i{border:0;background:#1c1f22;color:#fff;font-size:32px;line-height:48px}
+#cs button.tight i{font-size:0}#cs button.tight.ok i{font-size:30px}
+#wait{pointer-events:none}
+#wait .tok{width:48px;height:48px;top:89px}
+/* 交代で乗る人：降り場側を列まで歩き、座席へ */
+.boarding #wait .go{animation:swap .9s .6s ease-in-out both}
+@keyframes swap{50%{transform:translate(var(--dx),0)}to{transform:translate(var(--dx),var(--dy))}}
+.boarding #wait .bye{animation:gone .4s 1.9s ease-in both}
+@keyframes gone{to{opacity:0}}
+/* 待機する人：トレインを通過して降り場へ */
+.gate .tok.w{width:44px;height:44px;top:68px;border-width:4px}
+.boarding .gate .tok.w{animation:cross 1.2s .5s ease-in-out both}
+@keyframes cross{55%{transform:translate(0,-569px)}to{transform:translate(var(--dx),-569px)}}
+/* 先に乗った人：戻ったら待機者のところへ */
+.alight .tok.ride.meet{animation:meet 1.2s ease-in-out both}
+.alight .tok.ride.meet.bye{animation:meet 1.2s ease-in-out both,gone .4s 1.9s ease-in both}
+@keyframes meet{50%{transform:translate(0,var(--dy))}to{transform:translate(var(--dx),var(--dy))}}
+.boarding .gate .tok.x{animation:out 1.1s .4s ease-in both}
+@keyframes out{65%{transform:translate(0,-500px);opacity:1}to{transform:translate(0,-620px);opacity:0}}
+.gate .cs{position:absolute;left:21px;right:21px;top:46px;height:52px;border-radius:8px;background:#fff;font:700 26px/52px var(--num);text-align:center}
+.alight .tok.ride{animation:off .6s ease-in both}
+@keyframes off{to{transform:translateY(-330px);opacity:0}}
+/* 先頭グループだけ人型。列・ゲート・乗車中は丸 */
+#party .man{position:absolute;background:none;transform-origin:50% 100%;transition:transform .12s}
+.man svg{display:block;width:100%;height:100%;overflow:visible;fill:#000;stroke:#fff;stroke-width:11;stroke-linejoin:round;paint-order:stroke}
+.man.g svg{fill:#009245}.man.b svg{fill:#0060ff}.man.r svg{fill:#e01b00}.man.q svg{fill:#ccc}
+.man text{fill:#000;stroke:none;font:700 42px/1 var(--num);text-anchor:middle}
+#party .man.on{transform:scale(1.06)}#party .man.on svg{stroke:#ffe600;stroke-width:22}
+/* チャイルドスイッチで待機する人の印 */
+.man .hold{position:absolute;left:50%;top:-58px;transform:translateX(-50%);padding:0 12px;border-radius:8px;background:#fff;font:700 26px/42px var(--num);white-space:nowrap}
+#act #sw.on,#act #no.on{background:#ffe600}
+/* お客様からの声かけ */
+.say{position:absolute;width:204px;padding:10px 14px;border-radius:12px;background:#fff;font-weight:700;font-size:27px;line-height:1.35;text-align:center;pointer-events:none}
+.say::after{content:"";position:absolute;left:var(--t);top:100%;border:12px solid transparent;border-top-color:#fff;border-bottom:0}
+#ans,#yr{grid-column:1/-1;background:#fff}#act #ans,#act #yr{font-size:29px}
+/* 最前列を待つお客様：グルーピングエリアの端 */
+
+#fw>*{position:absolute;top:800px;height:104px;border-radius:10px;background:#e6e8ea;font-weight:700;font-size:23px;line-height:34px;text-align:center}
+#fw b{position:absolute;left:0;right:0;top:6px}
+#fw button.on{background:#ffe600}
+#fw .tok{width:48px;height:48px;top:44px}
+#fw .kids{height:112px}
+/* 保護者が到着したら、保護者とお子様を黄色く点滅させる */
+#cs .call,#fw .call{animation:call .8s step-end infinite}
+@keyframes call{0%{background:#ffe600}50%{background:#e6e8ea}}
+.kids button{position:absolute;top:0;width:84px;height:112px;background:none}
+#fw .kids button.on{background:none}
+#fw .kids .tok{left:16px;top:42px;width:52px;height:52px}
+#fw .kids .on .tok{border-color:#ffe600;box-shadow:0 0 0 5px #ffe600,0 0 0 7px #1c1f22}
+/* 保護者は降り場から乗るため、ゲートには仮の印だけを出す */
+.gate .tok.ghost{left:105.5px;background:none;border:4px dashed #1c1f22;color:#1c1f22;font-size:26px}
+.boarding .gate .tok.ghost{animation:none;opacity:0}
+/* 先に案内できる後ろのグループ */
+.pk{position:absolute;top:1160px;height:174px;border-radius:14px;background:#ffffff59}
+.pk+.tok,.pk~.tok{pointer-events:none}
+/* 無線の通知 */
+#note{left:calc(1390px + var(--ex));top:830px;width:594px;min-height:210px;border-radius:16px;background:#1c1f22;color:#fff;padding:22px 30px;text-align:left;z-index:5;transition:transform .35s ease-out,visibility .35s}
+#note.off{transform:translateX(700px);visibility:hidden}
+#note small{display:block;font-size:25px;line-height:1.4;color:#c9ced3}
+#note b{display:block;font-size:44px;line-height:1.4}
+#note span{display:flex;gap:10px;margin-top:8px}
+#note .tok{position:static;width:48px;height:48px}
+#party.walk{animation:walk .3s ease-out}@keyframes walk{from{transform:translate(430px,170px)}}
+#party.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-18px)}50%{transform:translateX(18px)}75%{transform:translateX(-9px)}}
+#turn{z-index:10;background:#729248}
+.cover{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:#1c1f22b8;overflow:auto;font-size:17px;line-height:1.55}
+.card{width:min(760px,100%);background:#fff;border-radius:12px;padding:clamp(18px,3vw,34px);text-align:left}
+.card.wide{width:min(960px,100%)}
+#how{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:12px 0 0;font-size:14.5px;line-height:1.5}
+#how dt{font-weight:700;font-size:15.5px}#how dd{margin:0}
+.card h1{margin:0 0 8px;font-weight:700;font-size:clamp(26px,3.6vw,36px);line-height:1.2}
+.card p{margin:8px 0}
+#rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0;font-size:15px;line-height:1.35}
+#rules div{background:#808080;color:#fff;border-radius:8px;padding:16px 14px}
+#rules b{display:block;font-size:16px}
+#rules span{display:flex;gap:4px;margin-bottom:8px}
+#rules .tok{position:static;width:54px;height:54px;font-size:25px;border-width:4px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.btns button{min-height:60px;padding:8px 28px;border-radius:8px;font-weight:700;font-size:20px;line-height:1.3;background:#e6e8ea}
+.btns .main{background:#1c1f22;color:#fff}
+.btns small{display:block;font-size:14px;font-weight:400}
+#rank{font-weight:700;font-size:clamp(24px,4vw,36px);line-height:1.2}
+#pts{font:700 clamp(48px,9vw,84px)/1.1 var(--num)}
+#res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+#res div{background:#eef0f1;border-radius:8px;padding:10px 12px;font-weight:500;font-size:14px}
+#res b{display:block;font:700 28px/1.2 var(--num)}
+@media(max-height:740px){.card{padding:16px 28px}.card p{margin:6px 0;line-height:1.45}#rules{margin:8px 0}#rules div{padding:10px 14px}.btns{margin-top:12px}}
+@media(max-width:560px){#rules,#res{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#party.walk,#party.shake,.gate .tok.in{animation:none}#cs .call,#fw .call{animation:none;background:#ffe600}#stars .can path{animation:none;fill:#ffe600}#stars .can path+path{fill:#000}}
+</style>
+</head>
+<body>
+<div id="stage">
+ <img id="bg" src="art-background.svg" alt="" draggable="false">
+ <div id="cs"><h2>バックドア・CS対応</h2><div id="csg"></div></div>
+ <div id="train"></div>
+ <div id="bars"></div>
+ <div id="gates"></div>
+ <svg id="stars" viewBox="52.93 830 2388 92" aria-hidden="true">
+  <g id="star8"><path d="M373.6,847.84l8.8,11.33c.76.97,1.77,1.7,2.93,2.12l13.48,4.87c4,1.45,5.56,6.26,3.18,9.78l-8.05,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.46,14.33c-.14,4.24-4.24,7.22-8.32,6.04l-13.77-3.99c-1.18-.34-2.44-.34-3.62,0l-13.77,3.99c-4.08,1.18-8.18-1.8-8.32-6.04l-.46-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.81-8.33,3.18-9.78l13.48-4.87c1.16-.42,2.18-1.15,2.93-2.12l8.8-11.33C365.93,844.49,370.99,844.49,373.6,847.84Z"/><path d="M383.05,889.93c0,6.92-6.61,12.58-14.64,12.58s-14.54-3.7-14.54-10.04c0-4.39,3.65-7.77,9.25-8.25-5.39-4.07-7.13-6.92-7.08-11.15.05-6.03,5.34-10.73,13.21-10.73,6.98,0,12.06,3.59,12.06,7.82s-3.6,6.34-8.83,6.61l3.75,2.69C380.99,882.85,383.05,886.02,383.05,889.93ZM374.17,895.85c0-3.01-2.06-5.34-5.23-7.56l-3.76-2.59c-.52-.37-1-.69-1.48-1.06-.84,2.07-1.21,3.97-1.21,6.4,0,7.08,2.69,10.36,6.76,10.36C372.21,901.4,374.17,899.02,374.17,895.85ZM364.07,867.78c0,2.06,1.43,4.02,3.97,5.82l3.91,2.8c.95-1.9,1.37-3.97,1.37-6.45,0-4.12-2.11-6.5-4.96-6.5C365.87,863.45,364.07,865.14,364.07,867.78Z"/></g>
+  <g id="star7"><path d="M616.99,847.84l8.8,11.33c.76.97,1.77,1.7,2.93,2.12l13.49,4.87c3.99,1.45,5.55,6.26,3.17,9.78l-8.05,11.87c-.69,1.01-1.07,2.21-1.11,3.44l-.47,14.33c-.14,4.24-4.24,7.22-8.31,6.04l-13.78-3.99c-1.18-.34-2.43-.34-3.62,0l-13.77,3.99c-4.08,1.18-8.18-1.8-8.31-6.04l-.47-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.81-8.33,3.18-9.78l13.49-4.87c1.15-.42,2.17-1.15,2.92-2.12l8.8-11.33C609.32,844.49,614.39,844.49,616.99,847.84Z"/><path d="M599.54,901.27c6.39-11.1,12.63-19.46,20.82-27.49h-18.5l-3.27,4.92v-14.43h26.53l-3.86,9.56c-3.43,8.51-5.55,17.82-7.19,29.81L599.54,901.27Z"/></g>
+  <g id="star6"><path d="M860.38,847.84l8.8,11.33c.76.97,1.77,1.7,2.93,2.12l13.49,4.87c3.99,1.45,5.56,6.26,3.17,9.78l-8.04,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.47,14.33c-.14,4.24-4.23,7.22-8.31,6.04l-13.78-3.99c-1.18-.34-2.43-.34-3.61,0l-13.78,3.99c-4.08,1.18-8.17-1.8-8.31-6.04l-.47-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.04-11.87c-2.39-3.52-.82-8.33,3.17-9.78l13.49-4.87c1.16-.42,2.17-1.15,2.93-2.12l8.8-11.33C852.71,844.49,857.78,844.49,860.38,847.84Z"/><path d="M871.08,889.58c0,7.88-6.88,13.11-15.7,13.11s-15.97-5.23-15.97-15.85c0-12.43,9.94-21.2,25.01-24.64l.21.58c-7.09,2.81-10.89,8.09-12.37,16.71,1.64-.74,3.59-1.11,6.02-1.11C866.16,878.38,871.08,882.82,871.08,889.58ZM858.92,891.12c0-8.83-1.64-11.1-4.34-11.1-.89,0-1.74.26-2.53.84q-.48,3.65-.48,8.09c0,9.73,1.11,12.69,3.97,12.69C858.18,901.64,858.92,898.83,858.92,891.12Z"/></g>
+  <g id="star4"><path d="M1347.17,847.84l8.8,11.33c.75.97,1.77,1.7,2.92,2.12l13.49,4.87c3.99,1.45,5.56,6.26,3.18,9.78l-8.05,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.46,14.33c-.14,4.24-4.24,7.22-8.32,6.04l-13.77-3.99c-1.18-.34-2.44-.34-3.62,0l-13.78,3.99c-4.07,1.18-8.17-1.8-8.31-6.04l-.46-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.82-8.33,3.18-9.78l13.48-4.87c1.16-.42,2.17-1.15,2.93-2.12l8.8-11.33C1339.5,844.49,1344.56,844.49,1347.17,847.84Z"/><path d="M1352.34,892.53v7.08h4.49v.85h-19.29v-.85h3.17v-7.08h-14.01v-1.06c5.44-5.13,10.31-18.97,11.1-29.07h15.12c-4.34,10.31-10.84,18.13-24.9,29.07h12.69v-7.29l11.63-3.91v11.2h5.02v1.06H1352.34Z"/></g>
+  <g id="star3"><path d="M1590.56,847.84l8.8,11.33c.75.97,1.77,1.7,2.93,2.12l13.48,4.87c4,1.45,5.56,6.26,3.18,9.78l-8.05,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.46,14.33c-.14,4.24-4.24,7.22-8.32,6.04l-13.77-3.99c-1.18-.34-2.44-.34-3.62,0l-13.77,3.99c-4.08,1.18-8.18-1.8-8.32-6.04l-.46-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.82-8.33,3.18-9.78l13.48-4.87c1.16-.42,2.18-1.15,2.93-2.12l8.8-11.33C1582.89,844.49,1587.95,844.49,1590.56,847.84Z"/><path d="M1600.19,891.97c0,7.13-6.29,11.68-17.55,11.68-4.01,0-7.77-.74-11.25-2.33l2.43-12.68h.05l7.14,13.85c.37.1.68.15,1.16.15,3.06,0,5.87-3.48,5.87-9.67,0-5.55-3.65-9.94-9.89-9.94v-.52c5.66,0,7.88-3.18,7.88-10.05,0-4.97-1.48-7.98-3.91-7.98-.43,0-.9.05-1.22.16l-5.5,13.69h-.05l-4.7-11.42c4.17-2.32,8.4-3.43,13.26-3.43,8.94,0,14.27,3.75,14.27,8.98,0,4.92-4.75,8.78-11.52,9.89C1594.7,882.82,1600.19,886.73,1600.19,891.97Z"/></g>
+  <g id="star2"><path d="M1833.95,847.84l8.8,11.33c.76.97,1.77,1.7,2.93,2.12l13.48,4.87c4,1.45,5.56,6.26,3.18,9.78l-8.05,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.46,14.33c-.14,4.24-4.24,7.22-8.32,6.04l-13.77-3.99c-1.18-.34-2.44-.34-3.62,0l-13.77,3.99c-4.08,1.18-8.18-1.8-8.32-6.04l-.46-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.81-8.33,3.18-9.78l13.49-4.87c1.15-.42,2.17-1.15,2.92-2.12l8.8-11.33C1826.28,844.49,1831.34,844.49,1833.95,847.84Z"/><path d="M1842.77,888.35v12.64h-27.91v-.06l2.69-3.43c9.36-11.9,12.69-18.71,12.69-26.11,0-5.61-1.43-8.51-3.97-8.51-.37,0-.74.05-1.05.15l-5.5,15.28h-.05l-4.39-13.16c3.75-2.01,7.98-3.28,12.58-3.28,9.57,0,14.54,3.44,14.54,9.67s-4.44,10.63-19.14,19.93h18.45v-3.12H1842.77Z"/></g>
+  <g id="star1"><path d="M2077.34,847.84l8.8,11.33c.76.97,1.77,1.7,2.93,2.12l13.49,4.87c3.99,1.45,5.55,6.26,3.17,9.78l-8.05,11.87c-.69,1.01-1.07,2.21-1.11,3.44l-.47,14.33c-.14,4.24-4.24,7.22-8.31,6.04l-13.78-3.99c-1.18-.34-2.43-.34-3.62,0l-13.77,3.99c-4.08,1.18-8.18-1.8-8.31-6.04l-.47-14.33c-.04-1.23-.43-2.43-1.12-3.44l-8.05-11.87c-2.38-3.52-.81-8.33,3.18-9.78l13.49-4.87c1.15-.42,2.17-1.15,2.92-2.12l8.8-11.33C2069.67,844.49,2074.74,844.49,2077.34,847.84Z"/><path d="M2062,898.57h5.02v-27.49l-6.29-3.54v-.05l17.92-7.45v38.53h5.02v.84h-21.67V898.57Z"/></g>
+  <g id="star5"><path d="M1103.77,847.84l8.81,11.33c.75.97,1.77,1.7,2.92,2.12l13.49,4.87c3.99,1.45,5.56,6.26,3.17,9.78l-8.04,11.87c-.69,1.01-1.08,2.21-1.12,3.44l-.47,14.33c-.13,4.24-4.23,7.22-8.31,6.04l-13.77-3.99c-1.19-.34-2.44-.34-3.62,0l-13.78,3.99c-4.08,1.18-8.17-1.8-8.31-6.04l-.47-14.33c-.04-1.23-.42-2.43-1.11-3.44l-8.05-11.87c-2.38-3.52-.82-8.33,3.17-9.78l13.49-4.87c1.16-.42,2.17-1.15,2.93-2.12l8.8-11.33C1096.1,844.49,1101.17,844.49,1103.77,847.84Z"/><path d="M1084.58,901.38l2.43-12.74h.05l6.87,13.96c.37.16.79.21,1.16.21,3.02,0,5.98-3.65,5.98-11.05,0-6.02-2.17-9.46-6.87-9.46-2.75,0-4.87.74-6.61,2.06l-.16-.05,2.8-19.56h22.2l-1.69,9.52h-20.72l-1.27,8.45c2.8-1.58,5.76-2.48,9.62-2.48,9.04,0,14.33,4.17,14.33,10.94,0,7.4-5.98,12.69-15.81,12.69C1091.66,903.87,1088.33,902.91,1084.58,901.38Z"/></g>
+ </svg>
+ <div id="hud" class="box"><div id="time"><span id="lab">残り</span><b id="sec">30</b></div></div>
+ <button id="snd" class="top" data-a="snd">音 オン</button>
+ <button id="pause" class="top" data-a="pause">一時停止</button>
+ <div id="msg" role="status"></div>
+ <div id="act"><button id="no" data-a="no">退出</button><button id="sw" data-a="sw">チャイルドスイッチ</button><button id="go" data-a="go"></button><button id="ans" data-a="ans" hidden></button><button id="yr" data-a="yr" hidden></button></div>
+ <div id="wait"></div>
+ <div id="next"></div>
+ <div id="party"></div>
+ <div id="fw"></div>
+ <button id="note" class="off" data-a="note"></button>
+</div>
+
+<div class="cover" id="title"><div class="card wide">
+ <h1>コースターご案内係</h1>
+ <p>先頭グループから1名または2名を選び、案内するゲートをタップします。コースターが30秒で戻るまでに、8組をご案内ください。相席は行いません。案内中のグループは、ゲートをタップすると呼び戻せます。</p>
+ <div id="rules"><div><span><i class="tok"></i></span><b>大人</b>中学生以上</div><div><span><i class="tok g"></i></span><b>122cm以上</b>単独で乗車可</div><div><span><i class="tok b"></i></span><b>92cm以上</b>大人の付き添い要</div><div><span><i class="tok q">?</i></span><b>身長不明</b>タップして計測</div></div>
+ <dl id="how">
+  <div><dt>8組目と遅延</dt><dd>残りのゲートに入りきらないときは、後ろの列から1〜2名のグループをタップして先にご案内します。空きがあっても「完了」で出発でき、到着後の遅延は減点です。</dd></div>
+  <div><dt>退出とチャイルドスイッチ</dt><dd>待つ方や退出する方を選んでボタンを押し、先に乗る方とゲートを選びます。全員退出なら空きゲートを選びます。そのゲートは退出のみに使います。</dd></div>
+  <div><dt>バックドア・CS対応</dt><dd>左上のカードの待機者を選び、空いているゲートを確保します。無線で連絡が入るバックドアは、その便か次の便でご案内します。</dd></div>
+  <div><dt>最前列のご希望</dt><dd>最前列は1番ゲートです。次回のご案内をお伝えすると端で待機します。次の便で待機者を選び、1番ゲートへご案内ください。</dd></div>
+  <div><dt>怖がるお子様</dt><dd>あとから乗るかを尋ね、ご希望なら合流カードを発行して、退出をご案内します。122cm以上のお子様は、お一人でも退出できます。</dd></div>
+  <div><dt>学年の確認</dt><dd>緑のお子様が中学生なら、青のお子様と乗車できます。小学生だけなら保護者を呼び、カードの保護者と端のお子様を選びます。</dd></div>
+ </dl>
+ <div class="btns"><button class="main" data-a="start" data-v="3">3回<small>約1分半</small></button><button class="main" data-a="start" data-v="5">5回<small>約3分</small></button><button class="main" data-a="start" data-v="10">10回<small>約5分半</small></button><button data-a="practice">練習<small>時間制限なし</small></button></div>
+ <p id="best"></p>
+</div></div>
+<div class="cover" id="paused" hidden><div class="card"><h1>一時停止中</h1><div class="btns"><button class="main" data-a="resume">再開</button><button data-a="home">タイトルへ</button></div></div></div>
+<div class="cover" id="over" hidden><div class="card"><div id="rank"></div><div id="pts"></div><div id="res"></div><p id="tip"></p><div class="btns"><button class="main" data-a="again">もう一度</button><button data-a="home">タイトルへ</button></div></div></div>
+
+<div class="cover" id="turn" hidden><div class="card"><h1>iPadを横向きにしてください</h1><p>横向き専用の画面です。回転しない場合は、画面の向きのロックを解除してください。</p></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), R=n=>Math.floor(Math.random()*n), pick=a=>a[R(a.length)], rnd=(a,b)=>a+R(b-a+1);
+const LAP=30, GATES=8, BOARD=2.4, SHUT=1.4;   // 乗降2.4秒。1.4秒たったらゲートを閉め、閉まってから出発
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+/* ---------- ゲスト ---------- */
+const NAME={'':'大人',g:'122cm以上のお子様',b:'92cm以上のお子様',r:'92cm未満のお子様',q:'身長不明のお子様'};
+// A大人 J中学生以上(黒) M中学生(緑。学年を尋ねるまでわからない) E小学生(122以上) e小学生(122未満) y園児(92以上) x幼児(92未満)
+const near=(edge,far)=>Math.random()<.45?edge:far;
+const HEIGHT={A:()=>rnd(150,184),J:()=>rnd(143,168),M:()=>rnd(138,158),E:()=>near(rnd(122,124),rnd(125,148)),e:()=>near(rnd(119,121),rnd(110,118)),y:()=>near(rnd(92,95),rnd(96,116)),x:()=>near(rnd(89,91),rnd(78,88))};
+const LEVELS=[
+ ['A','AA','AA','JJ','Ay','AE','AAy','AAE','AJ','AAA','JJJ','EE','AEE','JE','AAAA'],
+ ['A','AA','Ay','Ae','AAx','JJ','Je','AAy','AAyy','AAyE','AAx','EE','AJy','AJ','AEy','AAEE','AJE','My','Ey','AMy','AAAy','AAAE','JJJJ','JJE'],
+ ['A','AJ','Ay','Ax','Je','AAyy','AAyE','AAey','AAxy','EE','AAEx','AAEe','AJyE','JJee','AAAyy','AAAx','AJJy','AEEe','JJJE','My','Ey','EEy','AMyy','AMy','AMxy','AExy','AAyyy','AAEEy','AAAAE','AAAA'],
+ ['A','JJ','Ay','Axy','AAx','AAyyx','AAeEx','AAEye','JJee','AAAyy','AJEyx','AAJey','AAAAy','AAAyx','AAAAx','AAEEE','AAAEy','AJJxE','JJJy','AAxx','AEEE','AJJJ','My','Ey','MEy','AMyy','AMxy','AMxy','AExy','AAyyy','AAyyy','AEy']
+];
+let uid=1;
+// q=1 は身長がまだわからない「?」のゲスト。92cm未満の子は必ず「?」で来る
+const guest=c=>{const h=HEIGHT[c]();return{id:uid++,k:c==='e'?'E':c,h,q:c==='x'||(!'AJ'.includes(c)&&Math.random()<.4)?1:0,yr:c==='M'?rnd(1,3):Math.max(1,Math.min(6,Math.round((h-113)/6)))}};   // yr=学年
+const comp=g=>g.k==='A'||g.k==='J', tiny=g=>g.h<92||!!g.no, small=g=>!tiny(g)&&g.h<122&&!comp(g);   // tiny=乗れない子（92cm未満、または怖がって乗らない子）
+const count=(m,f)=>m.filter(f).length, tall=g=>!tiny(g)&&!small(g)&&!comp(g), mid=g=>tall(g)&&g.k==='M', grade=g=>(g.k==='M'?'中学':'小学')+g.yr+'年生';   // mid=青の付き添いができる中学生
+// 乗れない子がいるグループは、大人1人がその子に付く。残りの大人で付き添いきれない「要付き添い」の子の数
+const minor=g=>!comp(g)&&g.h<122;                 // 子どもだけでは退出できない（青・赤）
+const escort=m=>m.some(g=>tiny(g)&&minor(g))?1:0;   // 乗れない子に付き添う大人の人数
+const excess=(m,away=escort(m))=>Math.max(0,count(m,small)-count(m,mid)-Math.max(0,count(m,comp)-away));
+const needs=m=>{const c=Math.max(0,count(m,comp)-escort(m))+count(m,mid),s=Math.min(count(m,small),c);return s+Math.ceil((c-s+count(m,tall)-count(m,mid))/2)};   // 必要なゲート数
+const PARENT={k:'A',h:170}, need=(p,m=p.m)=>{if(!p.over)return needs(m);const c=Math.max(0,count(m,comp)-1),s=Math.min(count(m,small),c);return s+Math.ceil((c-s)/2)}, want=p=>p.par?needs([...p.m,PARENT]):need(p);
+// over=大人2名と青3名など、乗れるのに付き添いが足りないグループ。1名が待機し、チャイルドスイッチで順に乗る
+const lead=g=>comp(g)||mid(g)&&!!g.ak;   // 先に乗って、あとで待機を代われる人   // par=付き添える人がおらず、保護者を呼ぶ必要があるグループ
+// まれに声かけのあるグループを混ぜる。front=最前列に乗りたい fear=怖くて乗りたくない子がいる
+function request(p){
+ const kids=p.m.filter(g=>!comp(g));
+ if(p.par||!count(p.m,comp)&&kids.some(small))return p;
+ if(kids.length<p.m.length&&count(kids,small)===1&&count(kids,tall)===1&&kids.length===2&&Math.random()<.5){kids.forEach(g=>g.q=0);p.ask={k:'pair'}}   // お子様同士で乗りたい
+ else if(p.m.length<3&&needs(p.m)===1&&!p.m.some(tiny)&&!S.front.length&&!S.queue.some(o=>o.ask?.k==='front')&&Math.random()<.45)p.ask={k:'front'};
+ else if(kids.length&&(kids.length<p.m.length||p.m.length>1&&!kids.some(minor))&&p.m.length<5&&!kids.some(tiny)&&Math.random()<.16){
+  const g=kids.at(-1);g.no=1;g.q=0;p.ask={k:'fear',st:0,want:Math.random()<.5};p.x0=excess(p.m);
+ }
+ return p;
+}
+const makeParty=(lv,max)=>{for(;;){const m=[...pick(LEVELS[lv])].map(guest);const par=!m.some(g=>comp(g)||mid(g)||tiny(g))&&m.some(small)?1:0;const over=!m.some(tiny)&&count(m,comp)>1&&excess(m)>0?1:0;if(want({m,par,over})<=max){const p={id:uid++,x0:excess(m),m,par,over};return lv?request(p):p}}};
+const stranded=p=>escort(p.m)?!p.m.some(comp):excess(p.m)>p.x0;   // 案内のしかたが悪くて子どもが取り残された
+// 退出・チャイルドスイッチで選んだ組み合わせが正しいか。問題があれば理由を返す
+// 先に乗る大人がいる、このグループの最後に案内したゲート（ここで一緒に待機する）
+const ahead=p=>S.gates.filter(g=>g&&g.p===p.id&&!g.w&&!g.x&&g.m.some(lead)).sort((a,b)=>b.at-a.at)[0];
+// 待機する人を、先に乗る人のゲートに並ばせる
+function attach(p,g,m){
+ g.w={id:uid++,uc:g.m.some(comp)?'':'g',m:[...m.filter(comp),...m.filter(small),...m.filter(tiny)]};
+ p.m=p.m.filter(q=>!m.includes(q));p.x1=p.x0;p.x0=0;S.hold=[];S.sw++;S.score+=20;
+}
+// 退出する人も、トレインを通らないと降り場へ出られない。乗る人がいれば同じゲートで待ち（g.x）、全員退出なら空きゲートを1つ退出専用に使う（g.p=-4）
+const exitGate=p=>S.gates.filter(g=>g&&g.p===p.id&&!g.w&&!g.x).sort((a,b)=>b.at-a.at)[0];
+const outAll=()=>S.hm&&S.hold.length>0&&S.hold.length===S.queue[0].m.length;   // グループ全員が退出する
+function leaving(p,m,hm){
+ const x={p:p.id,m,card:hm.card,ask:p.ask,x0:p.x0};
+ p.m=p.m.filter(q=>!m.includes(q));p.x0=0;p.ask=null;S.hold=[];S.hm=null;S.said+=m.length;S.score+=10;if(hm.card)S.cards++;
+ return x;
+}
+function unleave(p,x){p.m.push(...x.m);p.x0=x.x0;p.ask=x.ask;S.said-=x.m.length;S.score=Math.max(0,S.score-10);if(x.card)S.cards--}
+function leaveError(p,m,sw){
+ const c=count(m,comp),C=count(p.m,comp);
+ if(!m.some(tiny)&&!(sw&&p.over))return p.over?'全員ご乗車いただけます。チャイルドスイッチをご案内してください':'乗車できないお子様がいません';
+ if(!c&&m.some(minor))return'青と赤のお子様だけでは退出できません。大人の付き添いが必要です';
+ if(count(m,tiny)<count(p.m,tiny))return'乗車できないお子様が残っています';
+ if(sw&&!ahead(p)&&C<=c&&!p.m.some(g=>mid(g)&&g.ak))return p.m.some(g=>tall(g)&&!g.ak)?'緑のお子様の学年を確認してください':'先に乗車する大人がいません';
+ if(sw&&c!==1)return'待機する大人は1名です';
+ if(!sw&&m.length===p.m.length)return'';
+ const need=f=>Math.max(0,count(p.m,small)-(C-c)-count(p.m,f));
+ if(m.some(tall)||count(m,small)>need(g=>mid(g)&&g.ak))return'乗車できるお子様が含まれています';
+ if(count(m,small)<need(mid))return'付き添いのいないお子様が残ります';
+ return'';
+}
+
+// 色：黒=大人（中学生以上） 緑=122cm以上 青=92cm以上122cm未満 赤=92cm未満 灰=身長不明
+const measured=g=>'身長を確認します。'+(tiny(g)?'92cm未満のため、ご乗車いただけません。':small(g)?'92cm以上です。大人の方とご一緒にどうぞ。':'122cm以上です。お一人でもご乗車いただけます。');
+const cls=g=>g.q?'q':comp(g)?'':g.h<92?'r':g.h<122?'b':'g';
+const crew=()=>[...Array(GATES)].map(()=>pick([['',''],['b',''],['g',''],['g','g'],['']]));
+
+/* ---------- 音 ---------- */
+let ac=null,sound=store.get('cg-sound')!=='0';
+const wake=()=>{if(!sound)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}};
+for(const e of['pointerup','click'])addEventListener(e,wake);
+const tone=(...ns)=>{if(!sound||!ac||ac.state!=='running')return;ns.forEach(([f,d=.1,type='triangle'],i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)})};
+
+/* ---------- 舞台 ---------- */
+const colX=i=>167.9+203.85*(GATES-1-i);           // 1番が右端、8番が左端
+$('train').innerHTML='<img src="art-train.svg" alt="" draggable="false"><div id="riders"></div>';
+$('bars').innerHTML=[...Array(GATES)].map((_,i)=>`<i class="bar l" style="left:${colX(i)}px"></i><i class="bar m" style="left:${colX(i)+97.5}px"></i>`).join('');
+// 入線：中速 → 低速に切り替え → 停止　出発：中速まで加速。[秒, 始めの速さ, 終わりの速さ]
+const FAR=2350,MID=800,LOW=200,IN=[[.5,0,LOW],[1.5,LOW,LOW],[.7,LOW,MID],[9,MID,MID]],OUT=[[.9,0,MID],[9,MID,MID]];
+const run=(seg,t)=>{let x=0;for(const[d,a,b]of seg){const s=Math.min(t,d);x+=a*s+(b-a)*s*s/d/2;t-=s;if(t<=0)break}return x};
+function drawTrain(){
+ let x=0;   // 到着後と乗降中は停車
+ if(S.phase!=='board'&&S.t>0){const a=run(IN,S.t),b=run(OUT,LAP-S.t);x=a<FAR?-a:b<FAR?b:null}
+ $('train').style.visibility=x===null?'hidden':'';
+ if(x!==null)$('train').style.transform=`translateX(${x}px)`;
+}
+const kick=c=>{const e=$('party');e.classList.remove('walk','shake');void e.offsetWidth;e.classList.add(c)};
+const drawRiders=()=>{};
+
+/* ---------- 状態 ---------- */
+let S;
+const fresh=(phase,practice,runs=5)=>({v:14,phase,practice,runs:practice?3:runs,run:1,t:LAP,arr:0,score:0,rode:0,miss:0,full:0,said:0,sw:0,wait:[],csel:0,left:0,hold:[],hm:null,note:null,el:0,bdAt:0,bdRuns:[],bd:0,bdLeft:0,dl:0,delay:0,front:[],later:[],es:{id:0,ids:[]},talk:0,cards:0,gates:Array(GATES).fill(null),queue:[],sel:[],riders:crew(),ask:true,last:-1,paused:false,w:0,msg:'こんにちは、何名様ですか？',bad:false});
+// 便の区切りがグループの切れ目に合うよう、必要ゲート数の合計を8の倍数にそろえて並べる
+function fill(){
+ const sum=()=>S.queue.reduce((a,p)=>a+want(p),0);
+ const left=S.runs-S.run;
+ const used=S.gates.filter(Boolean).length+S.gates.reduce((n,g)=>n+(g&&g.w?trips(g.w):0),0)+S.wait.filter(w=>!w.pr).reduce((n,w)=>n+trips(w)-(w.row<0?0:1),0)+S.front.length+S.later.reduce((n,w)=>n+want(w.p),0);   // 案内済みと、交代乗車で使う予定のゲート
+ let need=(GATES-(sum()+used)%GATES)%GATES,lv=S.practice?S.run-1:Math.min(3,S.run-1);
+ const add=(n,l)=>{while(n>0){
+  const p=makeParty(l,l&&Math.random()<.25?3:n),k=want(p);S.queue.push(p);
+  if(k>n){let o;do o=makeParty(l,1);while(o.m.length>2||o.par||needs(o.m)<1);S.queue.push(o)}   // ときどき8組目に入りきらないグループを出し、後ろに少人数を並べる
+  n-=k}};
+ add(need,lv);
+ while(sum()<GATES*2)add(GATES,Math.min(3,sum()?lv+(left?1:0):lv));
+ if(!left)S.queue.forEach(p=>{if(p.ask?.k==='front')p.ask=null;const g=p.par&&p.m.find(tall);if(g&&!g.ak){g.k='M';g.yr=rnd(1,3);p.par=0;p.x0=excess(p.m)}});   // 最終便では次回のご案内ができない
+}
+const say=(m,bad=false)=>{S.msg=m;S.bad=bad;S.ask=false};
+const nextGate=()=>S.gates.indexOf(null);
+const chosen=()=>S.queue[0].m.filter(g=>S.sel.includes(g.id));
+function miss(m){S.miss++;S.score=Math.max(0,S.score-10);say(m+'（−10点）',true);if(S.queue[0].ask?.k!=='fear')S.sel=[];tone([200,.18,'square'],[150,.22,'square']);draw()}
+function check(m){
+ const t=m.find(tiny);if(t)return t.no?'怖がっているお子様です。ご希望を確認してください':'92cm未満のお子様は乗車できません';
+ const s=m.find(small);if(s&&!m.some(comp)&&!m.some(g=>mid(g)&&g.ak)){const t=m.find(tall);return!t?'青のお子様には大人の付き添いが必要です':t.ak?'小学生は付き添いができません。大人とご案内してください':'緑のお子様の学年を確認してください'}
+ return'';
+}
+// 残りのゲートに入りきらないグループには少し待ってもらい、後ろの列から入れる1〜2名などのグループを先に案内する
+const room=()=>S.gates.filter(g=>!g).length;
+const roomy=p=>need(p)<=room()&&(room()>1||p.m.length<3), fits=p=>roomy(p)&&!(p.ask?.k==='front'&&S.gates[0]);
+// 後ろの列の並び（画面に見えているグループ）
+function lane(){const l=[];let x=1404;for(const p of S.queue.slice(1)){if(x>2000)break;const rs=rows(p.m),w=Math.max(rs[0].length,rs[1].length)*74;l.push({p,rs,x,w});x+=w+74}return l}
+const behind=()=>lane().some(o=>o.x+o.w<=2020&&fits(o.p));
+const overflow=()=>{const p=S.queue[0],r=room();return r>0&&!p.par&&(need(p)>0||p.m.some(g=>g.q))&&(!p.ask||p.ask.k!=='front')&&!S.hold.length&&!S.gates.some(g=>g&&g.p===p.id)&&(p.ask?.k!=='fear'&&Math.ceil(p.m.length/2)>r||need(p)>r&&!p.m.some(g=>g.q))};
+// ほかに入れるグループも待機者もいない＝やむを得ない空席
+const excused=()=>overflow()&&!behind()&&!S.wait.some(w=>w.row<0&&!w.pr)&&!(S.front.length&&!S.gates[0])&&!S.later.some(w=>w.ok&&w.p.m.length&&want(w.p)<=room());
+// 学年を確認しても付き添える人がいないグループ
+const callable=p=>p.par&&p.m.length&&p.m.every(g=>!g.q&&(!tall(g)||g.ak));
+function settle(){ // 先頭グループが全員終わったら次へ
+ if(!S.queue[0].m.length){S.queue.shift();fill();return true}
+}
+const open=()=>['play','back','board'].includes(S.phase);
+// 保護者とお子様：カードの保護者と端のお子様を選んでから、ゲートを選ぶ
+function pair(w,id){
+ S.sel=[];if(S.csel!==-2||S.es.id!==w.id)S.es={id:w.id,ids:[]};
+ const e=S.es.ids;S.es.ids=e.includes(id)?e.filter(i=>i!==id):[...e,id];S.csel=S.es.ids.length?-2:0;
+ say(ready()?'ゲートを選択してください。':'保護者の方とお子様を選択してください。');tone([S.es.ids.length>1?660:520,.07]);draw();
+}
+function duo(){const w=S.later.find(w=>w.id===S.es.id);return{w,m:w.p.m.filter(g=>S.es.ids.includes(g.id)),v:S.wait.find(v=>v.pr===w.id&&S.es.ids.includes(v.id))}}
+const ready=()=>{if(S.csel!==-2)return false;const{m,v}=duo();return m.length>0&&m.length+(v?1:0)<3&&!!v===m.some(small)};
+function seat(i){
+ const{w,m,v}=duo();
+ if(S.gates[i]){say('空いているゲートを選択してください',true);tone([220,.12]);return draw()}
+ if(m.length+(v?1:0)>2){say('1つのゲートに案内できるのは2人までです',true);tone([220,.12]);return draw()}
+ if(!m.length){say('一緒に乗車するお子様を選択してください',true);tone([220,.12]);return draw()}
+ if(!v&&m.some(small)){S.csel=0;return miss('青のお子様には保護者の付き添いが必要です')}
+ if(v&&!m.some(small)){S.csel=0;return miss('保護者の方は青のお子様とご案内してください')}
+ if(want({m:w.p.m.filter(g=>!m.includes(g)),par:w.p.par&&!v})>room()-1){say('全員が乗りきれません。次の便でご案内してください',true);tone([220,.12]);return draw()}
+ S.gates[i]={p:-3,l:w.id,m,v:v?v.id:0};w.p.m=w.p.m.filter(g=>!m.includes(g));if(v){v.row=i;w.p.par=0;if(S.note?.grp===v.grp)S.note=null}
+ S.last=i;S.csel=0;S.score+=m.length*10;tone([660,.08],[880,.12]);
+ say(nextGate()<0?'8組そろいました。':`${i+1}番へどうぞ。`);draw();
+}
+function recall(i){
+ const g=S.gates[i],w=S.later.find(w=>w.id===g.l);w.p.m.push(...g.m);
+ if(g.v){S.wait.find(v=>v.id===g.v).row=-1;w.p.par=1}
+ S.gates[i]=null;S.csel=0;S.score-=g.m.length*10;say('ゲストを呼び戻しました。');tone([440,.08],[330,.1]);draw();
+}
+const A={
+ guest(id){ // 乗車中（ゲートが開いている間）も、選択と計測はできる
+  if(!open())return;S.csel=0;
+  if(S.hold.includes(id)){S.hold=[];S.hm=null;say('待機を取り消しました。');tone([440,.08],[330,.1]);return draw()}
+  if(S.sel.includes(id))S.sel=S.sel.filter(i=>i!==id);
+  else{
+   S.sel.push(id);const g=S.queue[0].m.find(q=>q.id===id);
+   if(g.q){g.q=0;say(measured(g))}
+  }
+  tone([S.sel.length>1?660:520,.07]);draw();
+ },
+ gate(i){
+  if(S.phase==='back'&&!S.sel.length&&S.gates[i]&&(S.gates[i].cs||S.gates[i].l||S.gates[i].f)){S.phase='play';S.score-=S.bon}   // 到着前なら、待機者の呼び戻しはできる
+  if(S.phase!=='play')return;
+  const g=S.gates[i],m=chosen(),p=S.queue[0];
+  if(S.csel===-1){ // 端で待っていたお客様を最前列へ
+   if(i||g){say(i?'最前列は1番ゲートです':'1番ゲートが空いていません',true);tone([220,.12]);return draw()}
+   const w=S.front.pop();S.gates[0]={p:-2,f:w,m:w.m};S.last=0;S.csel=0;S.score+=w.m.length*10;tone([660,.08],[880,.12]);
+   say(nextGate()<0?'8組そろいました。':'お待たせしました。1番へどうぞ。');return draw();
+  }
+  if(S.csel===-2)return seat(i);
+  if(S.csel){ // カードで選んだ待機者のゲートを確保する
+   if(g){say('空いているゲートを選択してください',true);tone([220,.12]);return draw()}
+   S.wait.find(w=>w.id===S.csel).row=i;const w=S.wait.find(w=>w.id===S.csel);S.gates[i]={p:-1,cs:w.id,bd:w.bd,m:[]};
+   S.csel=0;
+   if(S.note&&S.note.grp===w.grp&&!S.wait.some(v=>v.grp===w.grp&&v.row<0))S.note=null;tone([660,.08],[880,.12]);
+   say(nextGate()<0?'8組そろいました。':`${i+1}番を確保しました。`);return draw();
+  }
+  if(outAll()){   // 全員退出：空いているゲートを1つ、退出専用に使う
+   if(g){say('空いているゲートを選択してください',true);tone([220,.12]);return draw()}
+   const hm=S.hm;S.gates[i]={p:-4,m:[],x:leaving(p,[...p.m],hm)};S.last=i;tone([660,.08],[880,.12]);
+   say((hm.card?'合流カードをお渡しします。':'')+`${i+1}番でお待ちください。乗車の際に降り場へご案内します。`);settle();S.msg+='次の方、何名様ですか？';S.ask=true;if(nextGate()<0)say('全ゲートの案内が終わりました。');return draw(true);
+  }
+  if(g&&g.cs){
+   if(m.length){say('チャイルドスイッチの方が乗車する列です',true);tone([220,.12])}
+   else{S.wait.find(w=>w.id===g.cs).row=-1;S.gates[i]=null;say('ゲートの確保を取り消しました。');tone([440,.08],[330,.1])}
+   return draw();
+  }
+  if(g&&g.p===-4){say(m.length?'退出のみに使うゲートです。ほかのゲートを選択してください':'退出をお待ちのグループです。',m.length>0);if(m.length)tone([220,.12]);return draw()}
+  if(m.length>2){say('1つのゲートに案内できるのは2人までです',true);tone([220,.12]);return draw()}
+  if(!m.length){
+   if(!g)say('先にゲストを選択してください。');
+   else if(g.l)return recall(i);
+   else if(g.p===p.id&&g.x){unleave(p,g.x);g.x=null;say('退出のご案内を取り消しました。');tone([440,.08],[330,.1])}
+   else if(g.p===p.id&&g.w){p.m.push(...g.w.m);p.x0=p.x1;g.w=null;S.sw--;S.score=Math.max(0,S.score-20);say('待機を取り消しました。');tone([440,.08],[330,.1])}
+   else if(g.p===p.id){p.m.push(...g.m);S.gates[i]=null;S.score-=g.m.length*10;say('ゲストを呼び戻しました。');tone([440,.08],[330,.1])}
+   else if(g.f){S.front=[g.f];S.gates[i]=null;S.score-=g.m.length*10;say('ゲストを呼び戻しました。');tone([440,.08],[330,.1])}
+   else say('案内が完了したグループです。');
+   return draw();
+  }
+  if(g&&g.p!==p.id)return miss('ほかのグループとの相席はできません');
+  if(g&&g.m.length+m.length>2)return miss('1つのゲートに並べるのは2人までです');
+  if(p.ask?.k==='front'&&i)return miss('最前列をご希望のお客様です');
+  const all=[...(g?g.m:[]),...m],e=check(all);if(e)return miss(e);
+  if(p.ask?.k==='pair'){
+   if(!p.ask.st&&!all.every(comp))return miss('緑のお子様の学年を確認してください');
+   if(p.ask.st&&all.some(small)!==all.some(mid))return miss('お子様同士でのご乗車をご希望です');
+  }
+  const rest=p.m.filter(q=>!m.includes(q));
+  if(p.over&&rest.some(small)&&!rest.some(comp))return miss('青のお子様だけが残ります。チャイルドスイッチをご案内してください');
+  if(need(p,S.hm?rest.filter(q=>!S.hold.includes(q.id)):rest)>room()-(g?0:1))return miss('グループ全員が乗りきれません。後ろの1〜2名を先にご案内してください');
+  S.gates[i]={p:p.id,m:all,at:uid++,w:g?g.w:null,x:g?g.x:null};S.last=i;p.m=p.m.filter(q=>!m.includes(q));S.sel=[];S.score+=m.length*10;tone([660,.08],[880,.12]);
+  if(S.hold.length&&S.hm)S.gates[i].x=leaving(p,p.m.filter(q=>S.hold.includes(q.id)),S.hm);   // 退出する人も一緒に移動
+  else if(S.hold.length&&all.some(lead))attach(p,S.gates[i],p.m.filter(q=>S.hold.includes(q.id)));   // 先に選んだ待機者も一緒に移動
+  if(stranded(p))say('付き添いが足りなくなりました。ゲートをタップして呼び戻せます',true);
+  else say(`${i+1}番へどうぞ。`);
+  const moved=settle();
+  if(moved){S.msg+='こんにちは、何名様ですか？';S.ask=true}
+  if(nextGate()<0&&!S.bad)say('8組そろいました。');
+  draw(moved);
+ },
+ go(){if(S.phase!=='play')return;if(S.queue[0].over&&S.gates.some(g=>g&&g.p===S.queue[0].id)){say('チャイルドスイッチの対応が残っています',true);tone([220,.12]);return draw()}if(nextGate()<0||partial())depart()},
+ // 退出。card=合流カードを発行する
+ no(_,card=false){
+  if(!open())return;const m=chosen(),p=S.queue[0],fear=p.ask?.k==='fear';
+  if(S.hold.length){if(S.hm){S.hold=[];S.hm=null;say('退出のご案内を取り消しました。');tone([440,.08],[330,.1]);draw()}return}
+  if(!m.length)return;
+  if(fear&&!p.ask.st)return miss('あとから乗るかを確認してください');
+  const e=leaveError(p,m,false);if(e)return miss(e);
+  if(fear&&p.ask.want!==card)return miss(card?'後からの乗車をご希望ではありません':'後からの乗車をご希望です。合流カードを発行してください');
+  S.sel=[];S.csel=0;tone([600,.09],[500,.12]);const g=(S.phase==='play'||S.phase==='back')&&exitGate(p);
+  if(!g){S.hold=m.map(g=>g.id);S.hm={card};say(outAll()?'お待ちいただくゲートを選択してください。':'先に乗車する方を選択し、ゲートを選択してください。');return draw()}
+  g.x=leaving(p,m,{card});say((card?'合流カードをお渡しします。':'')+'同じゲートでお待ちください。乗車の際に降り場へご案内します。');
+  const mv=settle();if(mv){S.msg+='次の方、何名様ですか？';S.ask=true}draw(mv);
+ },
+ // 声かけへの返答
+ ans(){
+  const p=S.queue[0],a=p.ask;if(S.phase!=='play'&&!(open()&&a))return;
+  if(!a||a.k==='pair')return;
+  if(a.k==='fear'){
+   if(a.st)return A.no(0,true);
+   a.st=1;say(a.want?'後からなら乗れそう。':'絶対に乗りたくない。');tone([520,.07],[620,.08]);return draw();
+  }
+  p.m.forEach(g=>g.q=0);S.front.push({id:p.id,run:S.run,m:p.m});p.m=[];S.sel=[];S.score+=10;
+  say('次回でよければご案内します。端でお待ちください。');tone([600,.09],[760,.12]);settle();S.ask=true;draw(true);
+ },
+ pick(id){ // 後ろの列から先に案内するグループを選ぶ
+  if(S.phase!=='play'||!overflow())return;const i=S.queue.findIndex(p=>p.id===id);if(i<1)return;
+  if(!roomy(S.queue[i])){say('残りのゲートに入りきらないグループです',true);tone([220,.12]);return draw()}
+  S.queue.unshift(...S.queue.splice(i,1));S.sel=[];S.csel=0;say('先にご案内します。前へどうぞ。');tone([520,.07],[660,.08]);draw(true);
+ },
+ // 緑のお子様に学年を尋ねる。付き添える人がいないグループは、端で保護者を待つ
+ yr(){
+  if(!open())return;const p=S.queue[0],g=chosen().find(g=>tall(g)&&!g.q&&!g.ak);
+  if(g){g.ak=1;S.talk=g.id;if(p.ask?.k==='pair')p.ask=mid(g)?{k:'pair',st:1}:null;say(`何年生ですか？ ${grade(g)}です。${mid(g)?'92cm以上のお子様とご一緒に乗車できます。':'大人の方とご一緒にどうぞ。'}`);tone([520,.07],[620,.08]);return draw()}
+  if(!callable(p)||S.gates.some(g=>g&&g.p===p.id&&S.phase==='play'))return;
+  S.queue.shift();S.later.push({id:p.id,p,t:rnd(5,9),ok:0});S.sel=[];S.score+=10;fill();
+  say('保護者の方をお呼びください。端でお待ちください。');tone([600,.09],[760,.12]);S.ask=true;draw(true);
+ },
+ later(){if(open()){say('保護者の方を待っています。',true);tone([220,.12]);draw()}},   // 到着前の待機グループ
+ kid(id){ // 端で待っているお子様を選ぶ
+  const w=S.later.find(w=>w.p.m.some(g=>g.id===id));if(S.phase==='play'&&w)pair(w,id);
+ },
+ front(){ // 端で待っているお客様を選ぶ
+  if(S.phase!=='play')return;S.sel=[];S.csel=S.csel===-1?0:-1;say('1番ゲートを選択してください。');tone([520,.07]);draw();
+ },
+ // チャイルドスイッチ：大人1人と乗れない子が、先に乗る人と同じゲートで待つ。乗車時に降り場へ渡り、次の便からゲートを確保して乗る
+ sw(){
+  if(S.phase!=='play'&&S.phase!=='back')return;const m=chosen(),p=S.queue[0];
+  if(S.hold.length){if(!S.hm){S.hold=[];say('待機を取り消しました。');tone([440,.08],[330,.1]);draw()}return}
+  if(!m.length)return;
+  const e=leaveError(p,m,true);if(e)return miss(e);
+  S.sel=[];tone([600,.09],[760,.12]);
+  if(!ahead(p)){S.hold=m.map(g=>g.id);say('先に乗車する方を選択し、ゲートを選択してください。');return draw()}
+  attach(p,ahead(p),m);
+  say('同じゲートでお待ちください。');const mv=settle();if(mv){S.msg+='次の方、何名様ですか？';S.ask=true}draw(mv);
+ },
+ // 無線の通知をタップ：その待機者を選ぶ
+ note(){const w=S.note&&S.wait.find(w=>w.grp===S.note.grp&&w.row<0);S.note=null;if(w&&S.phase==='play'&&S.csel!==w.id)return A.wait(w.id);draw()},
+ wait(id){ // カードの待機者を選ぶ。確保済みなら取り消す
+  if(S.phase!=='play')return;const w=S.wait.find(w=>w.id===id);S.sel=[];
+  if(w.pr)return w.row>=0?recall(w.row):pair(S.later.find(l=>l.id===w.pr),id);
+  if(w.row>=0){S.gates[w.row]=null;w.row=-1;S.csel=0;say('ゲートの確保を取り消しました。');tone([440,.08],[330,.1])}
+  else{S.csel=S.csel===id?0:id;say('確保するゲートを選択してください。');tone([520,.07])}
+  draw();
+ },
+ start(n){begin(false,n)},practice(){begin(true)},again(){begin(S.practice,S.runs)},
+ pause(){if(S.phase==='play'||S.phase==='back'||S.phase==='board'){S.paused=true;draw()}},
+ resume(){S.paused=false;draw()},
+ home(){S=fresh('title',false);fill();S.msg='';drawRiders();draw()},
+ snd(){sound=!sound;store.set('cg-sound',sound?'1':'0');wake();draw()}
+};
+// バックドア：無線で人数の連絡が入り、降り場で待つ。3名以上は2列に分ける
+const BACKDOOR=[['A'],['AA'],['Ay'],['JJ'],['AA','A'],['AE','A'],['AA','Ay'],['Ay','Ay']];
+function plan(){S.el=0;S.bdAt=S.bdRuns.length&&S.run>=S.bdRuns[0]&&S.run<S.runs?2+Math.random()*5:0}
+function radio(){
+ S.bdRuns.shift();S.bdAt=0;const grp=uid++,l=pick(BACKDOOR).map(s=>[...s].map(c=>({...guest(c),q:0})));
+ for(const m of l)S.wait.push({id:uid++,grp,bd:1,run:S.run,m,up:0,row:-1,from:-1});
+ const cars=Math.random()<.5?l.length:0;   // 台数まで伝えてくる無線と、人数だけの無線がある
+ S.note={grp,w:7,m:l.flat().map(cls),cars};say(`無線連絡。バックドア${l.flat().length}名です。${cars?cars+'台確保願います。':''}`);tone([1250,.07,'square'],[1250,.07,'square'],[940,.12,'square']);draw();
+}
+function parent(w){
+ const grp=uid++;w.ok=1;S.wait.push({id:uid++,grp,bd:1,pr:w.id,run:S.run,m:[{...guest('A')}],up:0,row:-1,from:-1});   // 保護者は降り場側のカードで待つ
+ S.note={grp,lid:w.id,w:7,m:['']};say('無線連絡。バックドア1名です。保護者の方が到着しました。');tone([1250,.07,'square'],[1250,.07,'square'],[940,.12,'square']);draw();
+}
+const bestKey=n=>n===5?'cg-best':'cg-best'+n;   // ベストは回数ごとに残す
+function begin(pr,n){
+ S=fresh('play',pr,n);S.bdRuns=pr?[2]:[...Array(S.runs-1)].map((_,i)=>i+1).sort(()=>Math.random()-.5).slice(0,Math.floor(S.runs*.4)).sort((a,b)=>a-b);   // バックドアの連絡が入る便（3回=1、5回=2、10回=4）
+ plan();fill();drawRiders();tone([520],[660],[780,.2]);draw(true)}
+// 空きがあっても「完了」で出発できる状態
+const partial=()=>S.gates.some(Boolean)&&nextGate()>=0&&!S.sel.length&&!S.hold.length&&!S.csel;
+// 8組そろい、先頭グループにチャイルドスイッチや退出の対応が残っていなければ、自動で完了にする
+const done=()=>S.phase==='play'&&nextGate()<0&&!S.gates.some(g=>g.p===S.queue[0].id);
+// 出発の合図。全ゲートそろっていれば残り時間がボーナスになる。到着済みならすぐ乗車へ
+function depart(){
+ if(S.t<=0){tone([780],[980],[1180,.25]);return board()}
+ const b=S.practice||nextGate()>=0&&!excused()?0:Math.ceil(S.t)*2;S.score+=b;S.bon=b;S.csel=0;S.phase='back';   // コースターは早まらず、残り時間どおりに到着する
+
+ say(b?`グルーピング完了。時間ボーナス ＋${b}点`:'グルーピング完了');tone([780],[980],[1180,.25]);draw();
+}
+const swappers=w=>w.m.filter(g=>!tiny(g)).slice(0,2), rest=w=>w.m.filter(g=>!tiny(g)).slice(2), trips=w=>1+rest(w).length;   // 交代で乗る人（待機していた大人と、いれば付き添いが必要な子）
+// 次の便での待機者：確保できなかった人（先に乗った大人が合流）＋今回降り場へ渡る人
+const nextWait=()=>[...S.wait.filter(w=>w.row<0).map(w=>w.from<0?w:{...w,up:1,from:-1}),...S.gates.flatMap((g,i)=>g&&g.w?[{id:g.w.id,uc:g.w.uc,m:g.w.m,up:0,row:-1,from:i}]:[]),...S.wait.filter(w=>w.row>=0&&rest(w).length).map(w=>({id:w.id,uc:'',m:[{...PARENT,id:0},...rest(w)],up:0,row:-1,from:w.row}))];
+const ALIGHT=1.3;
+// 降車が終わった：交代を待つ人は、先に乗っていた大人とカードで合流する
+function cleared(){
+ S.arr=-1;S.riders=Array(GATES).fill([]);S.wait.forEach(w=>{if(w.from>=0){w.up=1;w.from=-1}});draw();
+}
+function board(){
+ const sw=S.wait.filter(w=>w.row>=0).reduce((a,w)=>a+swappers(w).length,0);
+ const n=S.gates.filter(Boolean).length,ppl=S.gates.reduce((a,g)=>a+(g?g.m.length:0),0)+sw,p=S.queue[0],exc=excused();
+ S.score+=sw*10;
+ S.phase='board';S.w=BOARD;S.t=0;S.arr||=ALIGHT;S.csel=0;S.bd+=S.wait.filter(w=>w.bd&&w.row>=0).reduce((a,w)=>a+w.m.length,0);S.rode+=ppl;
+ let m=`${ppl}名さま、いってらっしゃい。`,bad=false;
+ if(n===GATES||exc){S.full++;S.score+=50;m+=n===GATES?' 8組達成 ＋50点':' 入れるグループがいないため、空席は達成扱いです ＋50点'}else m+=` ${GATES-n}列は空席です。`;
+ const late=Math.ceil(S.dl);if(late){S.delay+=late;S.score=Math.max(0,S.score-late*2);S.dl=0;m+=` ${late}秒の遅延 −${late*2}点`}   // 遅延は1秒につき2点の減点
+ if(stranded(p)){const out=p.m.some(comp)?p.m.filter(small).slice(0,excess(p.m)-p.x0):p.m.filter(g=>tiny(g)||small(g));S.miss+=out.length;S.score=Math.max(0,S.score-10*out.length);p.m=p.m.filter(g=>!out.includes(g));m='付き添いのいないお子様が残ってしまいました（−'+10*out.length+'点）';bad=true;settle()}
+ // 連絡を受けた次の便にも乗れなかったバックドアはミス（1組1回）
+ const slow=S.wait.filter(w=>w.bd&&w.row<0&&S.run>w.run&&!w.late),gs=new Set(slow.map(w=>w.grp)).size;
+ if(gs){slow.forEach(w=>w.late=1);S.miss+=gs;S.score=Math.max(0,S.score-gs*10);m=`バックドアのご案内がもれています（−${gs*10}点）`;bad=true}
+ const here=id=>S.queue[0].m.some(g=>g.id===id);S.sel=S.sel.filter(here);S.hold=S.hold.filter(here);if(!S.hold.length)S.hm=null;
+ // 次回のご案内をお約束したのに乗れなかった最前列希望のお客様
+ for(const w of [...S.front.filter(w=>S.run>w.run),...S.later.filter(w=>w.ok&&w.p.m.length&&!S.wait.some(v=>v.pr===w.id&&v.row<0))])if(!w.late){w.late=1;S.miss++;S.score=Math.max(0,S.score-10);m='お待ちのお客様のご案内がもれています（−10点）';bad=true}
+ say(m,bad);tone([523,.12],[659,.12],[784,.12],[1046,.3]);draw();
+}
+function leave(){
+ S.riders=S.gates.map((g,i)=>!g?[]:(g.cs?swappers(S.wait.find(w=>w.row===i)):g.v?[...g.m,PARENT]:g.m).map(cls));
+ S.later=S.later.filter(w=>w.p.m.length);
+ S.wait=nextWait();S.gates=Array(GATES).fill(null);
+ if(S.run>=S.runs){S.phase='over';S.t=LAP;S.arr=0;
+  // 最終便で渡った待機者は、終了後に交代乗車した扱い。それ以前からの待機者は案内もれ
+  const late=S.wait.filter(w=>w.from>=0).reduce((n,w)=>n+swappers(w).length,0);S.left=S.wait.filter(w=>w.from<0&&!w.bd).length;S.bdLeft=S.wait.filter(w=>w.bd).length;S.note=null;
+  S.rode+=late;S.miss+=S.left;S.score=Math.max(0,S.score+late*10-S.left*10);S.wait=[];
+  const k=bestKey(S.runs),old=+store.get(k)||0;S.nb=!S.practice&&S.score>old;if(S.nb)store.set(k,S.score);
+  tone([523],[659],[784],[1046,.4]);return draw()}
+ S.run++;S.t=LAP;S.arr=0;S.phase='play';plan();fill();say('お待たせしました。何名様ですか？');S.ask=true;draw();
+}
+
+/* ---------- 描画 ---------- */
+const put=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
+const ADULT='<path d="M60 6a30 30 0 1 0 .01 0zM34 74H86a24 24 0 0 1 24 24V190a10 10 0 0 1-20 0V110h-4V312a12 12 0 0 1-24 0V200h-4V312a12 12 0 0 1-24 0V110h-4V190a10 10 0 0 1-20 0V98a24 24 0 0 1 24-24z"/>';
+const CHILD='<path d="M50 4a28 28 0 1 0 .01 0zM30 68H70a20 20 0 0 1 20 20V132a9 9 0 0 1-18 0V98h-3V201a9 9 0 0 1-18 0V150h-2V201a9 9 0 0 1-18 0V98h-3V132a9 9 0 0 1-18 0V88a20 20 0 0 1 20-20z"/>';
+// カード内の並び。人数が多いときは間隔を詰める。1組の幅＝待機者＋合流した人＋ゲート番号の枠
+function layout(list){
+ const G=list.length,tight=G>5,pad=tight?5:12,gap=tight?6:10,chip=tight?30:48,heads=w=>w.m.length+w.up,pos={};let x=29;
+ const step=Math.min(54,(828-G*(48+4+chip+pad*2+gap))/Math.max(1,list.reduce((a,w)=>a+heads(w)-1,0)));
+ for(const w of list){const x0=x,n=heads(w),end=x0+pad+(n-1)*step+52;pos[w.id]={x:x0,w:end+chip+pad-x0,pad,chip,at:j=>j<n?x0+pad+j*step:end};x=end+chip+pad+gap}
+ return pos;
+}
+const rows=m=>[m.filter(g=>!comp(g)),m.filter(comp)];   // 上段=子ども 下段=中学生以上
+// 声かけの吹き出し
+function voice(p,spot,right){
+ if(S.hold.length)return'';
+ const a=p.ask,up=p.m.some(g=>g.ak&&g.id!==S.talk)?852:904,y=p.m.find(g=>g.id===S.talk),say=(x,t,top)=>{const l=Math.min(x-34,1146);return`<div class="say" style="left:${l}px;top:${top}px;--t:${x-l-12}px">${t}</div>`};
+ if(y)return say(spot[y.id],grade(y)+'<br>です',up);
+ if(!a)return'';
+ if(a.k==='pair'){const g=p.m.find(tall);return g&&!a.st?say(spot[g.id],'お子様同士で<br>乗りたい',up):''}
+ const kid=p.m.find(g=>g.no);if(a.k==='fear'&&!kid)return'';
+ const x=kid?spot[kid.id]:right+20,l=Math.min(x-34,1146),t=kid?'怖いから<br>乗りたくない':'最前列に<br>乗りたい';
+ return`<div class="say" style="left:${l}px;top:${kid?up:840}px;--t:${x-l-12}px">${a.st?a.want?'後からなら<br>乗れそう':'絶対に<br>乗りたくない':t}</div>`;
+}
+const calling=id=>S.wait.some(w=>w.pr===id&&w.row<0)&&!(S.csel===-2&&S.es.id===id);   // 保護者が到着し、まだ選ばれていない
+// ゲートの列。前に乗車する人、後ろに同じグループの待機・退出の人。全員退出のゲートは退出の人だけ
+const gateHtml=(ok,npos)=>(g,i)=>{
+ const m=g?g.m:[],only=g&&g.p===-4,be=g?g.w?g.w.m:g.x?g.x.m:[]:[],y=be.length?10:43.5,inn=S.last===i?' in':'';
+ const line=(l,cl,top,size,dx)=>l.map((q,j)=>{const st=Math.min(44,(178-size)/Math.max(1,l.length-1)),x=95-((l.length-1)*st+size)/2+j*st;return`<i class="tok w ${cl} ${cls(q)}" style="left:${x}px;top:${top}px;width:${size}px;height:${size}px${dx?`;--dx:calc(${dx(j)-colX(i)-x}px - var(--ex))`:''}"></i>`}).join('');
+ return`<button class="gate${ok(i)?' next':''}" id="gate${i}" style="left:${colX(i)}px" data-a="gate" data-v="${i}" aria-label="${i+1}番ゲート ${only?`退出のみ ${be.length}人`:g?m.length+'人':'空き'}">`
+ +(g&&g.v?`<i class="tok ghost" style="top:${y}px">仮</i>`:'')+(g&&g.cs?`<i class="cs">${g.bd?'優先確保':'CS確保'}</i>`:'')
+ +m.map((q,j)=>{const x=m.length>1||g.v?29.5+j*76:67.5;return`<i class="tok ${cls(q)}${inn}" style="left:${x}px;top:${y}px;--dx:${47-x}px;--dy:${-273.3-y+j*81.6}px"></i>`}).join('')
+ +(g&&g.w?line(be,'',68,44,j=>npos[g.w.id].at(j)+2):line(be,'x',only?46:68,44))+'</button>';
+};
+function draw(walk){
+ const n=nextGate(),p=S.queue[0],play=S.phase==='play',can=play&&(outAll()&&!S.csel?true:S.csel===-2?ready():S.csel!==0||S.sel.length>0&&S.sel.length<3),ok=i=>can&&!S.gates[i]&&(S.csel!==-1||!i),pos=layout(S.wait),npos=layout(nextWait()),f=document.activeElement?.id;
+ $('snd').textContent=sound?'音 オン':'音 オフ';
+ $('stage').classList.toggle('boarding',S.phase==='board');$('stage').classList.toggle('alight',S.arr!==0);
+ S.gates.forEach((g,i)=>$('star'+(i+1)).classList.toggle('can',ok(i)));
+ put('riders',S.riders.map((m,i)=>m.map((c,j)=>{const x=colX(i)+47,y=316.7+j*81.6,w=S.wait.find(w=>w.from===i),meet=w&&j===m.indexOf(w.uc||'');
+  return`<i class="tok ride ${c}${meet?' meet'+(w.row>=0&&!rest(w).length?' bye':''):''}" style="left:${x}px;top:${y}px${meet?`;--dx:calc(${pos[w.id].at(w.m.length)-4-x}px - var(--ex));--dy:${85-y}px`:''}"></i>`}).join('')).join(''));
+ put('gates',S.gates.map(gateHtml(ok,npos)).join(''));
+ S.last=-1;
+ put('csg',S.wait.map(w=>`<button class="${w.row>=0?'ok':S.csel===w.id||S.csel===-2&&S.es.ids.includes(w.id)?'on':w.pr&&calling(w.pr)?'call':''}${S.wait.length>5?' tight':''}" id="w${w.id}" style="left:${pos[w.id].x-13}px;width:${pos[w.id].w}px" data-a="wait" data-v="${w.id}" aria-label="${w.pr?'保護者':w.bd?'バックドア':'チャイルドスイッチ'}待機者 ${w.m.length+w.up}名 ${w.row>=0?w.row+1+'番ゲート確保済み':'ゲート未確保'}"><i style="right:${pos[w.id].pad}px;width:${pos[w.id].chip}px">${w.row>=0?w.row+1:w.pr?'親':w.bd?'優先':'CS'}</i></button>`).join(''));
+ put('wait',S.wait.map(w=>[...w.m.map((g,j)=>[cls(g),w.row<0||rest(w).includes(g)?'':tiny(g)?'bye':'go',j]),...(w.up?[[w.uc||'',w.row<0||rest(w).length?'':'bye',w.m.length]]:[])].map(([c,a,j])=>{const x=pos[w.id].at(j);return`<i class="tok ${c} ${a}" style="left:calc(${x}px - var(--ex));${a==='go'?`--dx:calc(${colX(w.row)+51.5-x}px + var(--ex));--dy:${232.2+(w.pr?1:j)*81.6}px`:''}"></i>`}).join('')).join(''));
+ const line=[...rows(p.m)[1],...rows(p.m)[0]],wide=g=>comp(g)?132:110;   // 大人、子どもの順に横一列
+ let px=1001-line.reduce((a,g)=>a+wide(g),0)/2;
+ const spot={};
+ put('party',line.map(g=>{const a=comp(g),w=a?120:100,t=a?326:212,l=px+(wide(g)-w)/2;px+=wide(g);spot[g.id]=l+w/2;
+  return`<button class="man ${cls(g)}${S.sel.includes(g.id)?' on':''}" id="g${g.id}" style="left:${l}px;top:${1236-t}px;width:${w}px;height:${t}px" data-a="guest" data-v="${g.id}" aria-pressed="${S.sel.includes(g.id)}" aria-label="${NAME[cls(g)]}"><svg viewBox="0 0 ${w} ${t}" aria-hidden="true">${a?ADULT:CHILD}${g.q?'<text x="50" y="47">?</text>':''}</svg>${S.hold.includes(g.id)?`<b class="hold">${S.hm?'退出':'待機'}</b>`:g.ak&&(S.talk!==g.id||S.hold.length)?`<b class="hold">${g.k==='M'?'中':'小'}${g.yr}</b>`:''}</button>`}).join('')+voice(p,spot,px));
+ let fx=660;   // 端の待機：最前列の希望、保護者を待つグループの順に並べる
+ put('fw',[...S.front.map(w=>[w.id,w.m,'front','最前列',S.csel===-1]),...S.later.filter(w=>w.p.m.length).map(w=>[w.id,w.p.m,w.ok?'kid':'later',w.ok?'保護者到着':'保護者待ち',false])].map(([id,m,act,name,on])=>{
+  const n=m.length,st=n>2?45:52,wd=Math.max(act==='kid'?140:110,act==='kid'?n*84+8:(n-1)*st+68),l=fx;fx+=wd+10;
+  if(act==='kid')return`<div class="kids${calling(id)?' call':''}" style="left:${l}px;width:${wd}px"><b>${name}</b>${m.map((g,j)=>`<button id="k${g.id}" class="${S.csel===-2&&S.es.ids.includes(g.id)?'on':''}" style="left:${(wd-n*84)/2+j*84}px" data-a="kid" data-v="${g.id}" aria-label="端で待機中：${NAME[cls(g)]}"><i class="tok ${cls(g)}"></i></button>`).join('')}</div>`;
+  return`<button id="fw${act==='front'?'b':id}" class="${on?'on':''}" style="left:${l}px;width:${wd}px" data-a="${act}" data-v="${id}" aria-label="端で待機中：${name} ${n}名"><b>${name}</b>${m.map((g,j)=>`<i class="tok ${cls(g)}" style="left:${wd/2-((n-1)*st+48)/2+j*st}px">${g.q?'?':''}</i>`).join('')}</button>`}).join(''));
+ if(walk)kick('walk');
+ const of=play&&overflow();let h='';
+ for(const{p:o,rs,x,w}of lane()){if(of)h+=`<button class="pk" id="q${o.id}" style="left:${x-14}px;width:${w+12}px" data-a="pick" data-v="${o.id}" aria-label="後ろのグループ ${o.m.length}名を先に案内"></button>`;rs.forEach((r,y)=>r.forEach((g,i)=>h+=`<i class="tok ${cls(g)}" style="left:${x+i*74}px;top:${1175+y*85.6}px">${g.q?'?':''}</i>`))}
+ put('next',h);
+ $('msg').textContent=S.msg;if(S.bad&&play&&!walk){S.bad=false;kick('shake')}
+ const go=$('go');const part=play&&partial();go.disabled=!play||n>=0&&!part;go.className=n<0?'ready':part?'part':'';
+ go.textContent=S.phase==='back'?'到着待ち':!play?'乗車中':n<0?'グルーピング完了':part?`完了（空き${S.gates.filter(g=>!g).length}）`:S.csel===-1&&S.gates[0]?'1番ゲートに空きなし':S.csel===-2&&!can?'保護者とお子様を選択':can?'ゲートを選択':S.hold.length?'先に乗る方を選択':'ゲストを選択';
+ $('no').disabled=!open()||(S.hold.length?!S.hm:!S.sel.length);$('no').className=S.hold.length&&S.hm?'on':'';
+ $('sw').disabled=!play&&S.phase!=='back'||S.hold.length>0&&!!S.hm||p.ask?.k==='fear'||!S.sel.length&&!S.hold.length;
+ const a=p.ask,ans=$('ans');ans.hidden=a?.k==='pair'||!a?!of||!behind():a.k==='front'&&S.gates.some(g=>g&&g.p===p.id);
+ ans.textContent=!a||a.k==='pair'?`後ろの${room()>1?'グループ':'1〜2名'}を選択`:a.k==='front'?'「次回でよければご案内します」':a.st?'合流カードを発行して退出':'「あとから乗りますか？」';ans.disabled=!a||a.k==='pair'||!play&&!open()||!!a.st&&!S.sel.length;
+ const yr=$('yr'),asks=p.m.some(g=>tall(g)&&!g.q&&!g.ak)&&p.m.some(g=>small(g)||g.q||tiny(g)&&!g.no),call=callable(p);yr.hidden=!asks&&!call;yr.textContent=call?'「保護者の方をお呼びください」':'「何年生ですか？」';yr.disabled=!open()||!call&&!chosen().some(g=>tall(g)&&!g.q&&!g.ak);$('sw').className=S.hold.length&&!S.hm?'on':'';if(S.hold.length)ans.hidden=true;
+ if(S.note)put('note',`<small>無線</small><b>バックドア ${S.note.m.length}名です。${S.note.cars?`<br>${S.note.cars}台確保願います。`:''}</b>${S.note.lid?'<small>保護者の方が到着しました。</small>':''}<span>${S.note.m.map(c=>`<i class="tok ${c}"></i>`).join('')}</span>`);
+ $('note').className=S.note&&S.phase!=='title'&&S.phase!=='over'?'':'off';
+ $('title').hidden=S.phase!=='title';$('paused').hidden=!S.paused;$('over').hidden=S.phase!=='over'||S.paused;
+ if(S.phase==='title'){const b=[3,5,10].map(n=>[n,+store.get(bestKey(n))||0]).filter(b=>b[1]);$('best').textContent=b.length?'ベスト　'+b.map(([n,s])=>`${n}回 ${s}点`).join('　'):''}
+ if(S.phase==='over'){
+  const r=S.practice?'練習終了':`${S.runs}回　評価 `+(S.full===S.runs&&!S.miss&&!S.delay?'S':S.full>=S.runs-Math.ceil(S.runs*.2)&&S.miss<=Math.round(S.runs*.4)?'A':S.full>=Math.round(S.runs*.4)?'B':'C');
+  $('rank').textContent=r;$('pts').textContent=S.score+'点';
+  put('res',[['乗車人数',S.rode+'人'],['8組達成',`${S.full}/${S.runs}回`],['退出のご案内',S.said+'人'],['スイッチ',S.sw+'組'],['優先乗車',S.bd+'人'],['合流カード',S.cards+'枚'],['遅延',S.delay+'秒'],['ミス',S.miss+'回']].map(([a,b])=>`<div><b>${b}</b>${a}</div>`).join(''));
+  $('tip').textContent=S.bdLeft?'バックドアの待機者が残りました。連絡を受けたら、早めにゲートを確保してください。':S.left?`チャイルドスイッチの待機者が${S.left}組残りました。降り場へ移動した次の便から、ゲートを確保してください。`:S.nb?'自己ベスト更新':S.miss?'付き添いが必要なお子様と大人を先に組むと、取り残しを防げます。':S.delay?'到着までに全ゲートがそろうと、遅延の減点がなくなります。':S.full<S.runs?'同じグループは2名ずつ組むと、ゲートの空きを減らせます。':'';
+ }
+ if(f&&$(f)&&document.activeElement!==$(f))$(f).focus({preventScroll:true});
+}
+function clock(){
+ $('stage').classList.toggle('open',S.phase==='board'&&S.w>BOARD-SHUT);
+ const s=Math.ceil(S.t),d=S.dl>0;$('lab').textContent=d?'遅延':'残り';$('sec').textContent=S.practice?'なし':d?'+'+Math.ceil(S.dl):s;$('time').classList.toggle('low',!S.practice&&(d||s<=8&&S.phase==='play'));
+}
+function step(dt){
+ if(S.paused)return;
+ if(!done())S.au=0;else if((S.au=(S.au||0)+dt)>.4||S.t<=0)depart();
+ if(S.arr>0&&S.phase==='play'&&(S.arr-=dt)<=0)cleared();
+ if(S.note&&(S.note.w-=dt)<=0){S.note=null;draw()}
+ if((S.phase==='play'||S.phase==='back')&&S.bdAt&&(S.el+=dt)>=S.bdAt&&!S.note)radio();
+ if(S.phase==='play'||S.phase==='back')for(const w of S.later)if(!w.ok&&(w.t-=dt)<=0&&!S.note)parent(w);
+ if(S.phase==='play'||S.phase==='title'||S.phase==='over'){
+  const was=Math.ceil(S.t);S.t-=dt;
+  if(S.phase==='play'){
+   if(S.t<=0){   // 自動では出発しない。乗っていた人は先に降車し、ご案内が終わるまで停車して待つ
+    if(!S.arr){S.arr=ALIGHT;say('コースターが到着しました。ご案内が終わるまで待機します。');tone([330,.18],[330,.18]);draw()}
+    if(!S.practice)S.dl-=S.t;   // 遅延を数える
+    S.t=0;
+   }else if(!S.practice&&Math.ceil(S.t)<was&&was<=6)tone([880,.05]);
+  }else if(S.t<=0)S.t+=LAP;
+ }else{
+  S.w-=dt;
+  if(S.phase==='back'){const was=Math.ceil(S.t);S.t-=dt;if(S.t<=0){S.t=0;board()}else if(Math.ceil(S.t)<was&&was<=3)tone([880,.05])}
+  else if(S.w<=0)leave();
+ }
+}
+let last=0;
+function frame(now){const dt=Math.min(2,(now-last)/1000);last=now;step(dt);clock();drawTrain();requestAnimationFrame(frame)}
+
+/* ---------- 入力 ---------- */
+const act=e=>{const b=e.target.closest?.('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v===undefined?undefined:+b.dataset.v)};
+document.addEventListener('pointerdown',e=>{if(e.button===0)act(e)});
+document.addEventListener('click',e=>{if(e.detail===0)act(e)});       // キーボード・読み上げ操作
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)A.pause()});
+
+const fit=()=>{const k=Math.min(innerWidth/2000,innerHeight/1397);$('stage').style.setProperty('--ex',Math.min(410,Math.max(0,(innerWidth/k-2000)/2))+'px');$('stage').style.transform=`translate(${(innerWidth-2000*k)/2}px,${(innerHeight-1397*k)/2}px) scale(${k})`};
+addEventListener('resize',fit);fit();
+// 縦向きにしたら案内を出して止める
+const upright=matchMedia('(orientation:portrait)'),turn=()=>{$('turn').hidden=!upright.matches;if(upright.matches&&S)A.pause()};
+upright.addEventListener('change',turn);
+
+const boot=d=>{
+ if(d?.S?.v===14){S=d.S;uid=d.uid;if(S.phase!=='title'&&S.phase!=='over')S.paused=true}
+ else{S=fresh('title',false);fill();S.msg=''}
+ drawRiders();turn();draw();last=performance.now();requestAnimationFrame(frame);
+};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,uid}));
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+}
+</script>
+</body>
+</html>

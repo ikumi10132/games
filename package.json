@@ -1,0 +1,13 @@
+{
+  "name": "games",
+  "private": true,
+  "type": "module",
+  "workspaces": ["infra"],
+  "scripts": {
+    "typecheck": "npm run typecheck -w infra",
+    "test": "tsx --test test/*.test.ts",
+    "synth": "npm run synth -w infra",
+    "dev": "python3 -m http.server 5173 -d site"
+  },
+  "engines": { "node": ">=22" }
+}
